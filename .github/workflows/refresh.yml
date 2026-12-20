@@ -1,9 +1,7 @@
 name: Refresh screener
 
 on:
-  workflow_dispatch:        # manual: Actions tab -> Refresh screener -> Run workflow
-  push:
-    paths: [trades.csv]     # editing your trades refreshes the page too
+  workflow_dispatch:        # manual: the page's Refresh button, or Actions tab -> Refresh screener -> Run workflow
 
 permissions:
   contents: write

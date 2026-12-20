@@ -58,6 +58,19 @@ a { color: var(--close); }
 ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; } summary { cursor: pointer; font-weight: 600; }
 .empty { color: var(--muted); }
+button, .btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
+button.primary { background: var(--close); border-color: var(--close); color: #fff; font-weight: 600; }
+button.small { padding: 3px 10px; font-size: 12px; }
+button.danger { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 50%, transparent); }
+button:disabled { opacity: .55; cursor: default; }
+.bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.status { font-size: 13px; color: var(--muted); }
+form.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+form.grid label { display: grid; gap: 3px; font-size: 12px; color: var(--muted); }
+input, select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); width: 100%; }
+.note { font-size: 13px; padding: 8px 10px; border-radius: 8px; background: color-mix(in srgb, var(--warn) 14%, transparent); }
+.note.err { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.note.okn { background: color-mix(in srgb, var(--ok) 14%, transparent); }
 </style>
 </head>
 <body>
@@ -66,6 +79,7 @@ details { background: var(--panel); border: 1px solid var(--line); border-radius
     <h1>Nifty 50 swing screener</h1>
     <p id="lede" class="muted">Loading…</p>
     <p class="muted">Rule-based ranking of end-of-day prices, with reasons. Not advice — every setup can fail.</p>
+    <div class="bar" style="margin-top:10px"><button class="primary" id="refreshBtn">↻ Refresh prices</button><span class="status" id="refreshStatus"></span></div>
   </header>
 
   <div class="guide"><b class="muted">Colour guide:</b>
@@ -75,9 +89,34 @@ details { background: var(--panel); border: 1px solid var(--line); border-radius
 
   <section class="sec mt" id="mine">
     <h2>My trades</h2>
-    <div class="cards" id="mycards"></div>
-    <div class="wrap"><table><thead><tr><th>Stock</th><th>Status</th><th>Buy ₹</th><th>Qty</th><th>Stop ₹</th><th>Target ₹</th><th>Last / exit ₹</th><th>P&amp;L ₹</th><th>R</th><th>Sector</th><th>Alert</th></tr></thead><tbody id="mytable"></tbody></table></div>
-    <p class="muted">Add or close trades by editing <a id="editlink" href="#">trades.csv</a> on GitHub. Saving it refreshes this page in about 5 minutes.</p>
+    <div id="connect" class="panel" hidden>
+      <p><b>Connect your Google Sheet</b> to add and track trades here. Your trades stay private: nothing loads without your passcode.</p>
+      <form class="grid" id="connectForm" style="margin-top:8px">
+        <label>Apps Script web app URL<input id="cfgUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off"></label>
+        <label>Passcode<input id="cfgKey" type="password" autocomplete="off"></label>
+        <button class="primary" type="submit">Connect</button>
+      </form>
+    </div>
+    <div id="tradesArea" hidden>
+      <div class="cards" id="mycards"></div>
+      <div class="wrap"><table><thead><tr><th>Stock</th><th>Status</th><th>Buy ₹</th><th>Qty</th><th>Stop ₹</th><th>Target ₹</th><th>Price ₹</th><th>P&amp;L ₹</th><th>R</th><th>Sector</th><th>Alert</th><th></th></tr></thead><tbody id="mytable"></tbody></table></div>
+      <details id="addBox">
+        <summary>+ Add a trade</summary>
+        <form class="grid" id="addForm" style="margin-top:10px">
+          <label>Stock (NSE symbol)<input id="fSym" list="symList" required autocapitalize="characters" autocomplete="off"></label>
+          <label>Setup<select id="fSetup"><option>Pullback</option><option>Breakout</option><option>Other</option></select></label>
+          <label>Buy date<input id="fDate" type="date" required></label>
+          <label>Buy price ₹<input id="fBuy" type="number" step="0.05" min="0" inputmode="decimal" required></label>
+          <label>Qty<input id="fQty" type="number" step="1" min="1" inputmode="numeric" required></label>
+          <label>Stop-loss ₹<input id="fStop" type="number" step="0.05" min="0" inputmode="decimal" required></label>
+          <label>Target ₹<input id="fTgt" type="number" step="0.05" min="0" inputmode="decimal"></label>
+          <button class="primary" type="submit" id="addBtn">Save trade</button>
+        </form>
+        <p class="status" id="riskPreview"></p>
+        <datalist id="symList"></datalist>
+      </details>
+      <div class="bar"><span class="status" id="tradeStatus"></span><button class="small" id="disconnect" type="button">Change sheet / passcode</button></div>
+    </div>
   </section>
 
   <div class="cards">
@@ -120,7 +159,7 @@ details { background: var(--panel); border: 1px solid var(--line); border-radius
     <ol>
       <li>Check this page after refreshing it in the evening; pick at most one or two setups.</li>
       <li>Pullback: place a GTT buy with trigger at “Buy above”. Breakout: buy near the price next morning; skip if it opens far above.</li>
-      <li>When it fills, place a GTT sell at the stop price for the same quantity, then add the trade to trades.csv.</li>
+      <li>When it fills, place a GTT sell at the stop price for the same quantity, then tap “Log this trade” on the setup (or “+ Add a trade”) so it is saved to your Google Sheet.</li>
       <li>At the target, sell or raise the stop to your buy price. Never move a stop lower.</li>
     </ol>
   </details>
@@ -137,7 +176,6 @@ const pc = (v) => v > 0 ? 'good' : v < 0 ? 'bad' : '';
 const scoreCls = (v) => v >= 4 ? 'hi' : v === 3 ? 'mid' : 'lo';
 const parse = d3.timeParse('%Y-%m-%d');
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
-document.getElementById('editlink').href = `https://github.com/${REPO}/edit/main/trades.csv`;
 
 function priceChart(box, hist, sym, s) {
   box.replaceChildren();
@@ -191,22 +229,9 @@ function table(tb, rows, cols, empty) {
 }
 
 fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
+  window.DATA = d; initTrades(d);
   const ts = d.trade_summary, rs = d.rule_stats;
   document.getElementById('lede').textContent = `Prices as of ${d3.timeFormat('%a %d %b %Y')(parse(d.asof))}: ${d.pullback.length} pullback setups and ${d.breakout.length} breakouts match the rules; ${d.stocks.filter((s) => s.trend === 'Up').length} of ${d.stocks.length} stocks are in an uptrend. Nifty ${sg(d.nifty20, 1)}% over 20 sessions.`;
-  // my trades
-  const cards = document.getElementById('mycards');
-  const card = (k, v, c, cls) => { const e = el('div', 'card'); e.style.setProperty('--c', c); e.append(el('div', 'k', k), el('div', 'v ' + (cls || ''), v)); cards.appendChild(e); };
-  card('Open trades', `${ts.open} / ${ts.max_open}`, ts.open > ts.max_open ? 'var(--bad)' : 'var(--close)', ts.open > ts.max_open ? 'bad' : '');
-  card('Account (after closed)', '₹' + f2(ts.account), ts.realised < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.realised));
-  card('Open P&L', '₹' + f2(ts.open_pnl), ts.open_pnl < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.open_pnl));
-  card('Your hit rate', ts.hit_rate == null ? '—' : ts.hit_rate + '%', ts.hit_rate == null ? 'var(--line)' : ts.hit_rate >= 33.3 ? 'var(--ok)' : 'var(--bad)', ts.hit_rate == null ? '' : ts.hit_rate >= 33.3 ? 'good' : 'bad');
-  card('Loss limit', ts.paused ? 'STOP — review' : 'OK', ts.paused ? 'var(--bad)' : 'var(--ok)', ts.paused ? 'bad' : 'good');
-  table(document.getElementById('mytable'), d.trades, [
-    {k: 'symbol'}, {k: 'status', pill: (r) => r.status === 'Open' ? 'mid' : 'hi'}, {k: 'buy_price', f: f2}, {k: 'qty'},
-    {k: 'stop', f: f2, cls: () => 'st'}, {k: 'target', f: f2, cls: () => 'tg'},
-    {k: 'last', f: (v, r) => f2(r.status === 'Closed' ? r.exit_price : v)}, {k: 'pnl', f: f2, cls: (r) => pc(r.pnl)}, {k: 'r', f: (v) => sg(v), cls: (r) => pc(r.r)},
-    {k: 'sector'}, {k: 'alert', cls: (r) => 'wrapc ' + (/hit:|Within|above|same sector/.test(r.alert) ? 'bad' : /Target/.test(r.alert) ? 'good' : '')}
-  ], 'No trades yet. Add your first one by editing trades.csv.');
   // edge
   const edge = document.getElementById('edge');
   const part = (txt, cls) => { const s = el('b', cls, txt); edge.append(s); };
@@ -223,7 +248,7 @@ fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
     const lv = el('div', 'levels');
     [['entry', r.kind === 'pullback' ? 'Buy above' : 'Buy near', 'le'], ['stop', 'Stop-loss', 'ls'], ['target', 'Target', 'lt'], ['qty', 'Qty', ''], ['risk', 'Risk', '']].forEach(([k, lab, cl]) => {
       const b = el('div', cl); b.append(el('span', 'k', lab), el('b', k === 'stop' ? 'bad' : k === 'target' ? 'good' : '', k === 'qty' ? String(r.qty) : '₹' + f2(r[k]))); lv.appendChild(b); });
-    const ch = el('div', 'chart'); c.append(h, lv, el('p', '', r.why), ch); picks.appendChild(c); priceChart(ch, d.history, r.symbol, r);
+    const ch = el('div', 'chart'); const lb = el('button', 'small', 'Log this trade'); lb.type = 'button'; lb.onclick = () => prefill(r); c.append(h, lv, el('p', '', r.why), lb, ch); picks.appendChild(c); priceChart(ch, d.history, r.symbol, r);
   });
   const all = d.pullback.concat(d.breakout);
   bars(document.getElementById('bars'), all);
@@ -241,6 +266,127 @@ fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
   let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { bars(document.getElementById('bars'), all); drawAny();
     document.querySelectorAll('#picks .chart').forEach((ch, i) => priceChart(ch, d.history, d.top[i].symbol, d.top[i])); }, 200); });
 }).catch((e) => { document.getElementById('lede').textContent = 'Could not load data.json yet. Run the Refresh workflow once. (' + e.message + ')'; });
+</script>
+<script>
+// ---------- Google Sheet trades + refresh ----------
+const APPS_URL_DEFAULT = '';   // filled in after setup
+const cfg = () => { try { return {url: localStorage.getItem('ns_url') || APPS_URL_DEFAULT, key: localStorage.getItem('ns_key') || ''}; } catch (e) { return {url: APPS_URL_DEFAULT, key: ''}; } };
+const setCfg = (url, key) => { try { localStorage.setItem('ns_url', url); localStorage.setItem('ns_key', key); } catch (e) {} };
+const $ = (id) => document.getElementById(id);
+async function api(params, post) {
+  const c = cfg(); if (!c.url || !c.key) throw new Error('Not connected');
+  if (!/^https:\/\/script\.google\.com\//.test(c.url)) throw new Error('URL must start with https://script.google.com/');
+  let res;
+  if (post) res = await fetch(c.url, {method: 'POST', headers: {'Content-Type': 'text/plain;charset=utf-8'}, body: JSON.stringify({...params, key: c.key})});
+  else res = await fetch(c.url + '?' + new URLSearchParams({...params, key: c.key}));
+  const j = await res.json(); if (!j.ok) throw new Error(j.error || 'Request failed'); return j;
+}
+const note = (id, text, kind) => { const e = $(id); e.textContent = text; e.className = 'status ' + (kind || ''); };
+
+function initTrades(d) {
+  $('symList').replaceChildren(...d.stocks.map((s) => new Option(s.symbol)));
+  $('fDate').value = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10);
+  if (cfg().url && cfg().key) { $('tradesArea').hidden = false; loadTrades(); } else { $('connect').hidden = false; $('cfgUrl').value = cfg().url; }
+}
+$('connectForm').onsubmit = (e) => { e.preventDefault(); setCfg($('cfgUrl').value.trim(), $('cfgKey').value); $('connect').hidden = true; $('tradesArea').hidden = false; loadTrades(); };
+$('disconnect').onclick = () => { setCfg(cfg().url, ''); $('tradesArea').hidden = true; $('connect').hidden = false; $('cfgUrl').value = cfg().url; $('cfgKey').value = ''; };
+
+window.prefill = (r) => {
+  $('fSym').value = r.symbol; $('fSetup').value = r.kind === 'pullback' ? 'Pullback' : 'Breakout';
+  $('fBuy').value = r.entry; $('fQty').value = r.qty; $('fStop').value = r.stop; $('fTgt').value = r.target;
+  $('addBox').open = true; preview(); $('mine').scrollIntoView({behavior: 'smooth'});
+  if ($('tradesArea').hidden) $('connect').scrollIntoView({behavior: 'smooth'});
+};
+function preview() {
+  const b = +$('fBuy').value, q = +$('fQty').value, s = +$('fStop').value;
+  if (!b || !q || !s) { note('riskPreview', ''); return; }
+  const risk = (b - s) * q, cost = b * q;
+  note('riskPreview', `Cost ₹${f2(cost)} · Risk ₹${f2(risk)}` + (risk > 100 ? ' — above your ₹100 limit' : '') + (cost > 5000 ? ' — more than ₹5,000 capital' : '') + (s >= b ? ' — stop must be below buy price' : ''), risk > 100 || cost > 5000 || s >= b ? 'bad' : 'good');
+}
+['fBuy', 'fQty', 'fStop'].forEach((id) => $(id).addEventListener('input', preview));
+
+$('addForm').onsubmit = async (e) => {
+  e.preventDefault(); $('addBtn').disabled = true; note('tradeStatus', 'Saving…');
+  try {
+    await api({action: 'add', symbol: $('fSym').value, setup: $('fSetup').value, buy_date: $('fDate').value, buy_price: $('fBuy').value, qty: $('fQty').value, stop: $('fStop').value, target: $('fTgt').value}, true);
+    $('addForm').reset(); $('fDate').value = new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10); note('riskPreview', ''); $('addBox').open = false;
+    note('tradeStatus', 'Saved to your Google Sheet.', 'good'); loadTrades();
+  } catch (err) { note('tradeStatus', err.message, 'bad'); } finally { $('addBtn').disabled = false; }
+};
+
+async function loadTrades() {
+  note('tradeStatus', 'Loading your trades…');
+  try { const j = await api({action: 'trades'}); renderTrades(j.trades, j.summary); note('tradeStatus', ''); }
+  catch (err) { note('tradeStatus', err.message, 'bad'); if (/passcode/i.test(err.message)) { $('tradesArea').hidden = true; $('connect').hidden = false; } }
+}
+
+function renderTrades(trades, ts) {
+  const closes = Object.fromEntries((window.DATA ? DATA.stocks : []).map((s) => [s.symbol, s.close]));
+  const cards = $('mycards'); cards.replaceChildren();
+  const card = (k, v, c, cls) => { const e = el('div', 'card'); e.style.setProperty('--c', c); e.append(el('div', 'k', k), el('div', 'v ' + (cls || ''), v)); cards.appendChild(e); };
+  const tooMany = ts.open > ts.max_open;
+  card('Open trades', `${ts.open ?? 0} / ${ts.max_open ?? 2}`, tooMany ? 'var(--bad)' : 'var(--close)', tooMany ? 'bad' : '');
+  card('Account (after closed)', '₹' + f2(ts.account), ts.realised < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.realised));
+  card('Open P&L (live)', '₹' + f2(ts.open_pnl), ts.open_pnl < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.open_pnl));
+  const hr = ts.hit_rate == null ? null : ts.hit_rate * 100;
+  card('Your hit rate', hr == null ? '—' : hr.toFixed(1) + '%', hr == null ? 'var(--line)' : hr >= 33.3 ? 'var(--ok)' : 'var(--bad)', hr == null ? '' : hr >= 33.3 ? 'good' : 'bad');
+  const stop = String(ts.loss_check || '').startsWith('STOP');
+  card('Loss limit (₹' + f2(ts.pause_at) + ')', stop ? 'STOP — review' : 'OK', stop ? 'var(--bad)' : 'var(--ok)', stop ? 'bad' : 'good');
+  const tb = $('mytable'); tb.replaceChildren();
+  if (!trades.length) { const tr = el('tr'); const td = el('td', 'empty', 'No trades yet. Use "+ Add a trade" or "Log this trade" on a setup.'); td.colSpan = 12; td.style.textAlign = 'left'; tr.appendChild(td); tb.appendChild(tr); return; }
+  trades.sort((a, b) => (a.status === 'Open' ? 0 : 1) - (b.status === 'Open' ? 0 : 1) || b.row - a.row);
+  trades.forEach((t) => {
+    const price = t.status === 'Closed' ? t.exit_price : (t.live ?? closes[t.symbol] ?? null);
+    const pnl = t.pnl ?? (t.status === 'Open' && price != null ? (price - t.buy_price) * t.qty : null);
+    let alert = t.check && t.check !== 'OK' ? t.check : '';
+    if (t.status === 'Open' && price != null) {
+      if (price <= t.stop) alert = 'Stop-loss hit: should be sold' + (alert ? '; ' + alert : '');
+      else if (t.target && price >= t.target) alert = 'Target reached: sell or raise stop' + (alert ? '; ' + alert : '');
+      else if (price <= t.stop * 1.01) alert = 'Within 1% of stop' + (alert ? '; ' + alert : '');
+      else if (!alert) alert = 'Holding';
+    }
+    const tr = el('tr');
+    const td = (txt, cls) => { const c = el('td', cls || '', txt); tr.appendChild(c); return c; };
+    td(t.symbol); const st = td(''); st.appendChild(el('span', 'pill ' + (t.status === 'Open' ? 'mid' : 'hi'), t.status));
+    td(f2(t.buy_price)); td(String(t.qty ?? '')); td(f2(t.stop), 'st'); td(f2(t.target), 'tg'); td(f2(price));
+    td(f2(pnl), pc(pnl)); td(t.r != null ? sg(t.r) : (pnl != null && t.risk ? sg(pnl / t.risk) : '—'), pc(pnl)); td(t.sector || '');
+    td(alert, 'wrapc ' + (/hit|Within|above|more than|Same sector/i.test(alert) ? 'bad' : /Target/.test(alert) ? 'good' : ''));
+    const act = td('');
+    if (t.status === 'Open') { const b = el('button', 'small', 'Close'); b.type = 'button'; b.onclick = () => closeTrade(t); act.appendChild(b); }
+    const del = el('button', 'small danger', 'Delete'); del.type = 'button'; del.onclick = () => deleteTrade(t); act.appendChild(del);
+    tb.appendChild(tr);
+  });
+}
+async function closeTrade(t) {
+  const v = prompt(`Sold ${t.symbol} at what price (₹)?`); if (!v) return;
+  note('tradeStatus', 'Saving…');
+  try { await api({action: 'close', row: t.row, symbol: t.symbol, exit_price: v, exit_date: new Date(Date.now() + 5.5 * 3600e3).toISOString().slice(0, 10)}, true); loadTrades(); }
+  catch (err) { note('tradeStatus', err.message, 'bad'); }
+}
+async function deleteTrade(t) {
+  if (!confirm(`Delete the ${t.symbol} trade from your sheet? This can't be undone here.`)) return;
+  note('tradeStatus', 'Deleting…');
+  try { await api({action: 'delete', row: t.row, symbol: t.symbol}, true); loadTrades(); }
+  catch (err) { note('tradeStatus', err.message, 'bad'); }
+}
+
+// refresh button
+$('refreshBtn').onclick = async () => {
+  const btn = $('refreshBtn'); btn.disabled = true;
+  const before = window.DATA ? DATA.generated : null;
+  note('refreshStatus', 'Starting refresh…');
+  try { await api({action: 'refresh'}); }
+  catch (err) { btn.disabled = false; note('refreshStatus', err.message === 'Not connected' ? 'Connect your Google Sheet first (in My trades).' : err.message, 'bad'); return; }
+  const t0 = Date.now();
+  const poll = async () => {
+    const mins = Math.round((Date.now() - t0) / 60000);
+    note('refreshStatus', `Refreshing on GitHub… usually 4–6 minutes (${mins} min so far). Keep this page open.`);
+    try { const d = await (await fetch('data.json?t=' + Date.now())).json(); if (d.generated !== before) { note('refreshStatus', 'Updated. Reloading…', 'good'); location.reload(); return; } } catch (e) {}
+    if (Date.now() - t0 > 15 * 60000) { btn.disabled = false; note('refreshStatus', 'Taking too long. Check the Actions tab on GitHub, or try again.', 'bad'); return; }
+    setTimeout(poll, 20000);
+  };
+  setTimeout(poll, 30000);
+};
 </script>
 </body>
 </html>
