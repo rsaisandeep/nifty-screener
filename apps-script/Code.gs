@@ -31,6 +31,7 @@ function handle_(p) {
       case 'close':   return out_(closeTrade_(p));
       case 'delete':  return out_(deleteTrade_(p));
       case 'refresh': return out_(refresh_());
+      case 'settings': return out_(saveSettings_(p));
       default:        return out_({ok: false, error: 'Unknown action'});
     }
   } catch (err) {
@@ -134,6 +135,13 @@ function refresh_() {
   const code = res.getResponseCode();
   if (code === 204) return {ok: true, started: new Date().toISOString()};
   return {ok: false, error: 'GitHub said ' + code + ': ' + res.getContentText().slice(0, 200)};
+}
+
+function saveSettings_(p) {
+  const cap = n_(p.capital), risk = n_(p.max_risk), open = n_(p.max_open), pause = n_(p.pause_at);
+  if (!(cap > 0) || !(risk > 0) || !(open >= 1)) return {ok: false, error: 'Invalid settings'};
+  SpreadsheetApp.getActive().getSheetByName('Summary').getRange('B4:B7').setValues([[cap], [risk], [pause || cap * 0.1], [open]]);
+  return {ok: true};
 }
 
 /** Run this once from the editor (select testSetup, press Run) to grant permissions and check the setup. */

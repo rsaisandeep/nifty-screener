@@ -63,12 +63,12 @@ def size(entry, stop):
     per = entry - stop
     if per <= 0:
         return None
-    qty = min(math.floor(RISK / per), math.floor(CAPITAL / entry))
-    if qty < 1:
-        return None
+    # Default sizing (Rs 5,000 / Rs 100). The page re-sizes every setup with the user's own settings,
+    # so setups are kept even when they don't fit the default capital.
+    qty = max(0, min(math.floor(RISK / per), math.floor(CAPITAL / entry)))
     return {"entry": round(entry, 2), "stop": round(stop, 2), "target": round(entry + 2 * per, 2),
             "qty": qty, "cost": round(qty * entry, 2), "risk": round(qty * per, 2),
-            "stop_pct": round(100 * per / entry, 2)}
+            "per_share_risk": round(per, 2), "stop_pct": round(100 * per / entry, 2)}
 
 def history_raw(ysym):
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(ysym)}?range=2y&interval=1d"
