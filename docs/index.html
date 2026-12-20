@@ -58,6 +58,17 @@ a { color: var(--close); }
 ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
 details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; } summary { cursor: pointer; font-weight: 600; }
 .empty { color: var(--muted); }
+.i { display: inline-grid; place-items: center; width: 18px; height: 18px; margin-left: 6px; padding: 0; border-radius: 50%; border: 1px solid var(--muted); background: transparent; color: var(--muted); font: italic 600 11px Georgia, serif; cursor: pointer; vertical-align: middle; }
+.i[aria-expanded="true"] { background: var(--close); border-color: var(--close); color: #fff; }
+.tipbox { display: block; margin: 6px 0; padding: 8px 10px; border-radius: 8px; font: 13px/1.45 -apple-system, system-ui, sans-serif; font-style: normal; font-weight: 400; color: var(--fg); text-align: left; white-space: normal; background: color-mix(in srgb, var(--close) 10%, var(--bg)); border: 1px solid color-mix(in srgb, var(--close) 35%, transparent); }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; padding: 6px 16px; }
+.seg button[aria-pressed="true"] { background: var(--top); color: #000; font-weight: 700; }
+.plan { display: grid; gap: 8px; }
+.planrow { display: grid; grid-template-columns: 1.3fr repeat(5, minmax(70px, 1fr)); gap: 6px; align-items: center; padding: 8px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); border-left: 4px solid var(--c); font-variant-numeric: tabular-nums; }
+@media (max-width: 600px) { .planrow { grid-template-columns: 1fr 1fr 1fr; } }
+.planrow b.sym { font-family: Georgia, serif; font-size: 18px; }
+.skip { font-size: 13px; color: var(--muted); }
 button, .btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--fg); cursor: pointer; }
 button.primary { background: var(--close); border-color: var(--close); color: #fff; font-weight: 600; }
 button.small { padding: 3px 10px; font-size: 12px; }
@@ -79,7 +90,7 @@ input, select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px
     <h1>Nifty 50 swing screener</h1>
     <p id="lede" class="muted">Loading…</p>
     <p class="muted">Rule-based ranking of end-of-day prices, with reasons. Not advice — every setup can fail.</p>
-    <div class="bar" style="margin-top:10px"><button class="primary" id="refreshBtn">↻ Refresh prices</button><span class="status" id="refreshStatus"></span></div>
+    <div class="bar" style="margin-top:10px"><button class="primary" id="refreshBtn">↻ Refresh prices</button><button class="i" type="button" data-tip="refresh" aria-label="About refresh">i</button><span class="status" id="refreshStatus"></span></div>
   </header>
 
   <div class="guide"><b class="muted">Colour guide:</b>
@@ -88,7 +99,7 @@ input, select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px
   </div>
 
   <section class="sec mt" id="mine">
-    <h2>My trades</h2>
+    <h2 data-i="journal">My trades</h2>
     <div id="connect" class="panel" hidden>
       <p><b>Connect your Google Sheet</b> to add and track trades here. Your trades stay private: nothing loads without your passcode.</p>
       <form class="grid" id="connectForm" style="margin-top:8px">
@@ -99,7 +110,7 @@ input, select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px
     </div>
     <div id="tradesArea" hidden>
       <div class="cards" id="mycards"></div>
-      <div class="wrap"><table><thead><tr><th>Stock</th><th>Status</th><th>Buy ₹</th><th>Qty</th><th>Stop ₹</th><th>Target ₹</th><th>Price ₹</th><th>P&amp;L ₹</th><th>R</th><th>Sector</th><th>Alert</th><th></th></tr></thead><tbody id="mytable"></tbody></table></div>
+      <div class="wrap"><table><thead><tr><th>Stock</th><th>Status</th><th>Buy ₹</th><th>Qty</th><th>Stop ₹</th><th>Target ₹</th><th>Price ₹</th><th>P&amp;L ₹</th><th data-i="r">R</th><th>Sector</th><th data-i="alert">Alert</th><th></th></tr></thead><tbody id="mytable"></tbody></table></div>
       <details id="addBox">
         <summary>+ Add a trade</summary>
         <form class="grid" id="addForm" style="margin-top:10px">
@@ -119,43 +130,54 @@ input, select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px
     </div>
   </section>
 
+  <section class="sec tp" id="planSec">
+    <h2 data-i="plan">Plan my trades</h2>
+    <div class="bar"><span class="k">How many new trades?</span>
+      <div class="seg" id="planSeg" role="group" aria-label="Number of trades"><button type="button" data-n="1">1</button><button type="button" data-n="2">2</button><button type="button" data-n="3">3</button></div>
+      <span class="status" id="planSuggest"></span><button class="i" type="button" data-tip="suggest" aria-label="About the suggested number">i</button>
+    </div>
+    <div class="plan" id="planList"></div>
+    <p class="status" id="planTotals"></p>
+    <p class="muted">Picked by fixed rules from today’s setups: highest score first, one stock per sector, skipping stocks and sectors you already hold, and only while the total fits your free cash. Not advice.</p>
+  </section>
+
   <div class="cards">
-    <div class="card" style="--c:var(--close)"><div class="k">Trading capital</div><div class="v">₹5,000</div></div>
-    <div class="card" style="--c:var(--bad)"><div class="k">Max loss per trade</div><div class="v">₹100</div></div>
-    <div class="card" style="--c:var(--ok)"><div class="k">Target</div><div class="v">2× risk</div></div>
-    <div class="card" style="--c:var(--warn)"><div class="k">Break-even hit rate</div><div class="v">33%</div></div>
+    <div class="card" style="--c:var(--close)"><div class="k" data-i="capital">Trading capital</div><div class="v">₹5,000</div></div>
+    <div class="card" style="--c:var(--bad)"><div class="k" data-i="risk">Max loss per trade</div><div class="v">₹100</div></div>
+    <div class="card" style="--c:var(--ok)"><div class="k" data-i="target">Target</div><div class="v">2× risk</div></div>
+    <div class="card" style="--c:var(--warn)"><div class="k" data-i="breakeven">Break-even hit rate</div><div class="v">33%</div></div>
   </div>
 
   <section class="panel sec ed">
-    <h2>Do these rules work? Two years of history</h2>
+    <h2 data-i="backtest">Do these rules work? Two years of history</h2>
     <p id="edge"></p>
     <p class="muted">“R” is what you risk (₹100). A win pays 2R and a loss costs 1R, so you need to win more than 1 in 3 trades — before brokerage and taxes. An average near 0R means the rule alone has no real edge.</p>
   </section>
 
   <section class="sec tp">
-    <h2>Strongest setups today</h2>
+    <h2 data-i="score">Strongest setups today</h2>
     <p class="muted">Score 0–5: 1 point each for a positive past record on that stock, beating the Nifty over 20 days, a rising 50-day average, volume ≥1.2× normal, and a stop within 3.5%. Small samples are weak evidence.</p>
     <div id="picks" style="display:grid;gap:14px"></div>
   </section>
 
   <section class="panel sec tp">
-    <h2>Past hit rate of each setup's rule on that stock</h2>
+    <h2 data-i="hitrate">Past hit rate of each setup's rule on that stock</h2>
     <p class="muted">Green bars beat the dashed 33% break-even line; red bars fall short.</p>
     <div class="bars" id="bars"></div>
   </section>
 
   <section class="panel sec">
-    <h2>Chart any setup</h2>
+    <h2 data-i="chart">Chart any setup</h2>
     <select id="sel" aria-label="Setup to chart"></select>
     <div class="legend"><span><i style="background:var(--close)"></i>Close</span><span><i style="background:var(--s20)"></i>20-day avg</span><span><i style="background:var(--s50)"></i>50-day avg</span><span><i style="background:var(--ok)"></i>Target (green = profit zone)</span><span><i style="background:var(--ref)"></i>Entry</span><span><i style="background:var(--bad)"></i>Stop (red = loss zone)</span></div>
     <div class="chart" id="anychart"></div>
   </section>
 
-  <section class="sec pb"><h2>All pullback setups</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Score</th><th>Buy above ₹</th><th>Stop ₹</th><th>Target ₹</th><th>Qty</th><th>Risk ₹</th><th>Past hit %</th><th>Past trades</th><th>vs Nifty 20d %</th></tr></thead><tbody id="tpb"></tbody></table></div></section>
-  <section class="sec bo"><h2>All breakout setups</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Score</th><th>Buy near ₹</th><th>Stop ₹</th><th>Target ₹</th><th>Qty</th><th>Risk ₹</th><th>Past hit %</th><th>Past trades</th><th>vs Nifty 20d %</th></tr></thead><tbody id="tbo"></tbody></table></div></section>
+  <section class="sec pb"><h2 data-i="pullback">All pullback setups</h2><div class="wrap"><table><thead><tr><th>Stock</th><th data-i="score">Score</th><th>Buy above ₹</th><th>Stop ₹</th><th>Target ₹</th><th>Qty</th><th>Risk ₹</th><th data-i="hitrate">Past hit %</th><th>Past trades</th><th data-i="rs20">vs Nifty 20d %</th></tr></thead><tbody id="tpb"></tbody></table></div></section>
+  <section class="sec bo"><h2 data-i="breakout">All breakout setups</h2><div class="wrap"><table><thead><tr><th>Stock</th><th data-i="score">Score</th><th>Buy near ₹</th><th>Stop ₹</th><th>Target ₹</th><th>Qty</th><th>Risk ₹</th><th data-i="hitrate">Past hit %</th><th>Past trades</th><th data-i="rs20">vs Nifty 20d %</th></tr></thead><tbody id="tbo"></tbody></table></div></section>
 
   <details>
-    <summary>How to use this with Groww</summary>
+    <summary>How to use this with Groww</summary><p data-i="gtt" class="muted" style="margin-top:6px">What is a GTT order?</p>
     <ol>
       <li>Check this page after refreshing it in the evening; pick at most one or two setups.</li>
       <li>Pullback: place a GTT buy with trigger at “Buy above”. Breakout: buy near the price next morning; skip if it opens far above.</li>
@@ -164,7 +186,7 @@ input, select { font: inherit; padding: 7px 9px; border-radius: 8px; border: 1px
     </ol>
   </details>
 
-  <section class="sec al"><h2>All Nifty 50 stocks</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Close ₹</th><th>Day %</th><th>vs Nifty 20d %</th><th>50d avg 10d %</th><th>Volume ×</th><th>Trend</th></tr></thead><tbody id="tall"></tbody></table></div></section>
+  <section class="sec al"><h2 data-i="trend">All Nifty 50 stocks</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Close ₹</th><th>Day %</th><th data-i="rs20">vs Nifty 20d %</th><th data-i="slope50">50d avg 10d %</th><th data-i="volx">Volume ×</th><th data-i="trend">Trend</th></tr></thead><tbody id="tall"></tbody></table></div></section>
   <p class="muted" id="foot"></p>
 </main>
 <script>
@@ -247,7 +269,7 @@ fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
     const h = el('div', 'head'); h.append(el('span', 'sym', `${i + 1}. ${r.symbol}`), el('span', 'badge', r.kind === 'pullback' ? 'Trend pullback' : '20-day breakout'), el('span', 'pill ' + scoreCls(r.score), `Score ${r.score}/5`));
     const lv = el('div', 'levels');
     [['entry', r.kind === 'pullback' ? 'Buy above' : 'Buy near', 'le'], ['stop', 'Stop-loss', 'ls'], ['target', 'Target', 'lt'], ['qty', 'Qty', ''], ['risk', 'Risk', '']].forEach(([k, lab, cl]) => {
-      const b = el('div', cl); b.append(el('span', 'k', lab), el('b', k === 'stop' ? 'bad' : k === 'target' ? 'good' : '', k === 'qty' ? String(r.qty) : '₹' + f2(r[k]))); lv.appendChild(b); });
+      const b = el('div', cl); const kl = el('span', 'k', lab); kl.dataset.i = {entry: r.kind === 'pullback' ? 'buyabove' : 'buynear', stop: 'stop', target: 'target', qty: 'qty', risk: 'risk'}[k]; b.append(kl, el('b', k === 'stop' ? 'bad' : k === 'target' ? 'good' : '', k === 'qty' ? String(r.qty) : '₹' + f2(r[k]))); lv.appendChild(b); });
     const ch = el('div', 'chart'); const lb = el('button', 'small', 'Log this trade'); lb.type = 'button'; lb.onclick = () => prefill(r); c.append(h, lv, el('p', '', r.why), lb, ch); picks.appendChild(c); priceChart(ch, d.history, r.symbol, r);
   });
   const all = d.pullback.concat(d.breakout);
@@ -262,6 +284,7 @@ fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
   table(document.getElementById('tbo'), d.breakout, cols, 'No breakouts today.');
   table(document.getElementById('tall'), d.stocks, [{k: 'symbol'}, {k: 'close', f: f2}, {k: 'chg', f: (v) => sg(v), cls: (r) => pc(r.chg)}, {k: 'rs20', f: (v) => sg(v), cls: (r) => pc(r.rs20)},
     {k: 'slope50', f: (v) => sg(v), cls: (r) => pc(r.slope50)}, {k: 'volx', f: (v) => Number(v).toFixed(2)}, {k: 'trend', pill: (r) => r.trend === 'Up' ? 'hi' : r.trend === 'Down' ? 'lo' : 'mid'}], '');
+  addInfo(document); renderPlan();
   document.getElementById('foot').textContent = `Built ${d.generated} from Yahoo Finance daily prices. ${d.errors.length ? d.errors.length + ' stocks failed to load.' : ''}`;
   let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { bars(document.getElementById('bars'), all); drawAny();
     document.querySelectorAll('#picks .chart').forEach((ch, i) => priceChart(ch, d.history, d.top[i].symbol, d.top[i])); }, 200); });
@@ -323,7 +346,8 @@ async function loadTrades() {
 function renderTrades(trades, ts) {
   const closes = Object.fromEntries((window.DATA ? DATA.stocks : []).map((s) => [s.symbol, s.close]));
   const cards = $('mycards'); cards.replaceChildren();
-  const card = (k, v, c, cls) => { const e = el('div', 'card'); e.style.setProperty('--c', c); e.append(el('div', 'k', k), el('div', 'v ' + (cls || ''), v)); cards.appendChild(e); };
+  const tipFor = {'Open trades': 'maxopen', 'Account (after closed)': 'account', 'Open P&L (live)': 'pnl', 'Your hit rate': 'myhit'};
+  const card = (k, v, c, cls) => { const e = el('div', 'card'); e.style.setProperty('--c', c); const kk = el('div', 'k', k); kk.dataset.i = tipFor[k] || (k.startsWith('Loss limit') ? 'losslimit' : ''); e.append(kk, el('div', 'v ' + (cls || ''), v)); cards.appendChild(e); };
   const tooMany = ts.open > ts.max_open;
   card('Open trades', `${ts.open ?? 0} / ${ts.max_open ?? 2}`, tooMany ? 'var(--bad)' : 'var(--close)', tooMany ? 'bad' : '');
   card('Account (after closed)', '₹' + f2(ts.account), ts.realised < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.realised));
@@ -333,7 +357,8 @@ function renderTrades(trades, ts) {
   const stop = String(ts.loss_check || '').startsWith('STOP');
   card('Loss limit (₹' + f2(ts.pause_at) + ')', stop ? 'STOP — review' : 'OK', stop ? 'var(--bad)' : 'var(--ok)', stop ? 'bad' : 'good');
   const tb = $('mytable'); tb.replaceChildren();
-  if (!trades.length) { const tr = el('tr'); const td = el('td', 'empty', 'No trades yet. Use "+ Add a trade" or "Log this trade" on a setup.'); td.colSpan = 12; td.style.textAlign = 'left'; tr.appendChild(td); tb.appendChild(tr); return; }
+  if (!trades.length) { window.MYTRADES = []; addInfo($('mine')); renderPlan(); const tr = el('tr'); const td = el('td', 'empty', 'No trades yet. Use "+ Add a trade" or "Log this trade" on a setup.'); td.colSpan = 12; td.style.textAlign = 'left'; tr.appendChild(td); tb.appendChild(tr); return; }
+  window.MYTRADES = trades; addInfo($('mine')); renderPlan();
   trades.sort((a, b) => (a.status === 'Open' ? 0 : 1) - (b.status === 'Open' ? 0 : 1) || b.row - a.row);
   trades.forEach((t) => {
     const price = t.status === 'Closed' ? t.exit_price : (t.live ?? closes[t.symbol] ?? null);
@@ -368,6 +393,101 @@ async function deleteTrade(t) {
   note('tradeStatus', 'Deleting…');
   try { await api({action: 'delete', row: t.row, symbol: t.symbol}, true); loadTrades(); }
   catch (err) { note('tradeStatus', err.message, 'bad'); }
+}
+
+// ---------- learning tips ----------
+const TIPS = {
+  plan: 'Choose how many new trades you want; the list picks that many setups using fixed rules. Fewer, better trades usually beat many average ones while you are learning.',
+  suggest: 'Suggested = your open-trade limit (2) minus trades you already hold, and no more than the setups scoring 3/5 or better that fit your free cash. Zero is a valid answer: no trade is better than a weak trade.',
+  journal: 'Your real trades, saved in your Google Sheet. Logging every trade is how you learn your own hit rate, which matters more than any backtest.',
+  capital: 'The money set aside for trading (₹5,000). Keep it separate from your mutual funds and emergency fund.',
+  risk: 'The most you can lose on one trade if the stop-loss is hit: (buy price − stop) × quantity. Keeping it at ₹100 (2% of ₹5,000) means 10 losses in a row still leave you ₹4,000.',
+  r: '"R" is one unit of risk, here ₹100. +2R means you made twice what you risked; −1R means the stop was hit. Thinking in R lets you compare trades of different sizes.',
+  target: 'The price where you take profit. Here it is set at 2× the risk (2R) above your buy price, so one win pays for two losses.',
+  breakeven: 'With wins of 2R and losses of 1R, winning 1 trade in 3 breaks even: (1 × 2R) − (2 × 1R) = 0. Win more than 33% and you make money, before brokerage and tax.',
+  backtest: 'A backtest replays the rule on two years of past prices to see how often it would have hit the target before the stop. It shows whether a rule has an edge, but the past does not guarantee the future.',
+  hitrate: 'The share of past trades where price reached the target before the stop-loss. Compare it with 33% break-even. A small number of past trades (under ~20) makes this figure unreliable.',
+  score: 'A 0–5 checklist: 1 point each for (1) a positive past record on this stock, (2) beating the Nifty over 20 days, (3) a rising 50-day average, (4) volume at least 1.2× normal, (5) a stop within 3.5%. Higher is better, but it is not a prediction.',
+  pullback: 'A pullback is a short dip inside an uptrend. The rule: price is above its 50-day average, dips to touch the 20-day average and closes up. You buy only if price then rises above that day’s high, showing buyers are back.',
+  breakout: 'A breakout is when price closes above its highest point of the last 20 sessions, often a sign of a new push up. Breakouts can fail and fall back, which is why the stop-loss matters.',
+  buyabove: 'For a pullback, only buy if price trades above this level (a buy trigger). If it never gets there, you never enter, which protects you from buying a stock that keeps falling.',
+  buynear: 'For a breakout, buy close to this price the next morning. If the stock opens far above it, skip: your stop would be too far away and the risk too big.',
+  stop: 'The price where you sell to cut the loss. Decide it before buying and never move it lower. Place it in Groww as a GTT sell as soon as your buy fills.',
+  qty: 'Number of shares = ₹100 ÷ (buy price − stop), capped so the cost fits your capital. This is called position sizing: the stop decides the size, not your feelings.',
+  chart: 'Blue line is the closing price, orange the 20-day average, purple the 50-day average. The green band is the profit zone (entry to target) and the red band the loss zone (entry to stop).',
+  rs20: 'Relative strength: how much the stock beat (+) or lagged (−) the Nifty 50 over the last 20 sessions. Stocks that are already stronger than the market tend to stay strong for a while.',
+  slope50: 'How much the 50-day average rose or fell over the last 10 sessions. A rising 50-day average means the medium-term trend is up.',
+  volx: 'Today’s trading volume compared with the 20-day average. Above 1.2× means more people than usual were trading it, which adds weight to a move.',
+  trend: 'Up = price above its 50-day average and the 20-day above the 50-day. Down = the opposite. Mixed = in between. Both rules only trade stocks in an uptrend.',
+  alert: 'Checks on each open trade: stop-loss hit (should already be sold), target reached, within 1% of the stop, risk above ₹100, or two open trades in the same sector.',
+  maxopen: 'Holding at most 2 trades at once limits how much one bad market day can hurt. With ₹5,000, two trades also keep each position big enough to be worth the brokerage.',
+  account: '₹5,000 plus or minus the profit/loss of trades you have closed. It does not include brokerage and taxes, so your Groww balance will be a little lower.',
+  pnl: 'Profit or loss on trades still open, at the latest price. It only becomes real when you sell.',
+  myhit: 'Your own hit rate from closed trades. After 20 or more trades, compare it with 33%: above means your trading is working; below means review your journal before risking more.',
+  losslimit: 'If closed trades lose ₹500 in total (10% of capital), stop and review. A pause after a losing streak prevents the classic mistake of trading bigger to win it back.',
+  refresh: 'Runs the screener on GitHub with the latest end-of-day prices (about 5 minutes). Use it after 4 PM IST on trading days; prices do not change on weekends or holidays.',
+  gtt: 'GTT means “Good Till Triggered”: an order that waits (for up to a year) until the price reaches your trigger, then executes. Use a GTT buy for “Buy above” and a GTT sell for your stop-loss, so you do not have to watch the screen.'
+};
+function addInfo(root) {
+  root.querySelectorAll('[data-i]').forEach((n) => {
+    const key = n.dataset.i; if (!key || !TIPS[key] || n.querySelector(':scope > .i')) return;
+    const b = el('button', 'i', 'i'); b.type = 'button'; b.dataset.tip = key; b.setAttribute('aria-label', 'Explain'); n.appendChild(b);
+  });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('button.i'); if (!b) return;
+  e.preventDefault(); e.stopPropagation();
+  const open = b.getAttribute('aria-expanded') === 'true';
+  document.querySelectorAll('.tipbox').forEach((t) => t.remove());
+  document.querySelectorAll('button.i[aria-expanded="true"]').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+  if (open) return;
+  const box = el('span', 'tipbox', TIPS[b.dataset.tip] || ''); box.setAttribute('role', 'note');
+  const host = b.closest('th') || b.closest('.k') || b.closest('h2') || b.closest('.bar') || b.parentElement;
+  if (host.tagName === 'TH') { const tr = host.closest('table').closest('.wrap'); tr.parentNode.insertBefore(box, tr); }
+  else host.insertAdjacentElement('afterend', box);
+  b.setAttribute('aria-expanded', 'true');
+});
+
+// ---------- plan my trades ----------
+let planN = null;
+function renderPlan() {
+  const d = window.DATA; if (!d) return;
+  const CAP = d.capital || 5000, RISKMAX = d.risk_per_trade || 100, MAXOPEN = 2;
+  const open = (window.MYTRADES || []).filter((t) => t.status === 'Open');
+  const heldSyms = new Set(open.map((t) => t.symbol));
+  const heldSecs = new Set(open.map((t) => t.sector).filter((x) => x && x !== 'Unknown'));
+  const free = CAP - open.reduce((a, t) => a + (t.cost || 0), 0);
+  const all = d.pullback.concat(d.breakout).sort((a, b) => b.score - a.score || (b.bt_avg_r ?? -9) - (a.bt_avg_r ?? -9) || a.stop_pct - b.stop_pct);
+  const pick = (n, minScore) => { const out = [], secs = new Set(heldSecs); let cash = free; const skipped = [];
+    for (const r of all) { if (out.length >= n) break;
+      if (r.score < minScore) continue;
+      if (heldSyms.has(r.symbol) || out.some((o) => o.symbol === r.symbol)) { skipped.push(`${r.symbol}: already held`); continue; }
+      if (secs.has(r.sector)) { skipped.push(`${r.symbol}: same sector (${r.sector}) as another pick`); continue; }
+      if (r.risk > RISKMAX) { skipped.push(`${r.symbol}: risk above ₹${RISKMAX}`); continue; }
+      if (r.cost > cash) { skipped.push(`${r.symbol}: not enough free cash`); continue; }
+      out.push(r); secs.add(r.sector); cash -= r.cost; }
+    return {out, skipped}; };
+  const slots = Math.max(0, MAXOPEN - open.length);
+  const suggested = Math.min(slots, pick(3, 3).out.length);
+  if (planN == null) planN = Math.max(1, suggested);
+  $('planSuggest').textContent = `Suggested: ${suggested} (limit ${MAXOPEN} open, you hold ${open.length}; free cash ₹${f2(free)})`;
+  document.querySelectorAll('#planSeg button').forEach((b) => { b.setAttribute('aria-pressed', String(+b.dataset.n === planN)); b.onclick = () => { planN = +b.dataset.n; renderPlan(); }; });
+  const {out, skipped} = pick(planN, 3);
+  const list = $('planList'); list.replaceChildren();
+  if (planN > slots) list.appendChild(el('p', 'note', `You asked for ${planN} but your limit is ${MAXOPEN} open trades and you hold ${open.length}. More trades at once means more risk on a bad day.`));
+  if (!out.length) list.appendChild(el('p', 'note', 'No setup scoring 3/5 or better fits right now. Waiting is a valid trade.'));
+  out.forEach((r, i) => {
+    const row = el('div', 'planrow'); row.style.setProperty('--c', r.kind === 'pullback' ? 'var(--pb)' : 'var(--bo)');
+    const name = el('div'); name.append(el('b', 'sym', `${i + 1}. ${r.symbol}`), el('div', 'k', `${r.kind === 'pullback' ? 'Pullback' : 'Breakout'} · ${r.sector} · score ${r.score}/5`));
+    const cell = (k, v, cls) => { const c = el('div'); c.append(el('div', 'k', k), el('b', cls || '', v)); return c; };
+    const lb = el('button', 'small', 'Log'); lb.type = 'button'; lb.onclick = () => prefill(r);
+    row.append(name, cell(r.kind === 'pullback' ? 'Buy above' : 'Buy near', '₹' + f2(r.entry)), cell('Stop', '₹' + f2(r.stop), 'bad'), cell('Target', '₹' + f2(r.target), 'good'), cell('Qty · cost', `${r.qty} · ₹${f2(r.cost)}`), lb);
+    list.appendChild(row);
+  });
+  if (out.length < planN && out.length) list.appendChild(el('p', 'skip', `Only ${out.length} setup${out.length > 1 ? 's' : ''} passed the checks.`));
+  if (skipped.length) list.appendChild(el('p', 'skip', 'Skipped: ' + skipped.slice(0, 4).join('; ') + '.'));
+  const cost = out.reduce((a, r) => a + r.cost, 0), risk = out.reduce((a, r) => a + r.risk, 0);
+  note('planTotals', out.length ? `Total cost ₹${f2(cost)} of ₹${f2(free)} free · total risk ₹${f2(risk)} if every stop is hit · max gain ₹${f2(risk * 2)} if every target is hit.` : '');
 }
 
 // refresh button

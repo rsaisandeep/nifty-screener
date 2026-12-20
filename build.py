@@ -59,6 +59,8 @@ def trades():
 if __name__ == "__main__":
     screen.main("signals.json")
     d = json.load(open("signals.json"))
+    for lst in (d["stocks"], d["pullback"], d["breakout"]):
+        for x in lst: x["sector"] = SECTORS.get(x["symbol"], "Unknown")
     d["top"] = sorted(d["pullback"] + d["breakout"], key=lambda x: (-x["score"], -(x["bt_avg_r"] or -9), x["stop_pct"]))[:3]
     d["trades"], d["trade_summary"] = trades()
     d["capital"], d["risk_per_trade"] = CAPITAL, RISK
