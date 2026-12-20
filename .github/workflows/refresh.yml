@@ -1,0 +1,31 @@
+name: Refresh screener
+
+on:
+  workflow_dispatch:        # manual: Actions tab -> Refresh screener -> Run workflow
+  push:
+    paths: [trades.csv]     # editing your trades refreshes the page too
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build data
+        run: python build.py
+      - name: Commit updated page data
+        run: |
+          git config user.name "screener-bot"
+          git config user.email "screener-bot@users.noreply.github.com"
+          git add docs/data.json
+          git diff --cached --quiet && echo "No changes" || (git commit -m "Refresh screener data" && git push)

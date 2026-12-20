@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nifty 50 swing screener</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+:root { --bg:#ffffff; --panel:#f7f7f5; --fg:#1f1f1f; --muted:#6b6b6b; --line:#e2e2de; --ok:#178a4c; --warn:#b7791f; --bad:#c53030;
+  --pb:#3b82f6; --bo:#a855f7; --top:#d69e00; --close:#2563eb; --s20:#f59e0b; --s50:#8b5cf6; --ref:#8a8a8a; --grid:#ececec; }
+@media (prefers-color-scheme: dark) { :root { --bg:#161616; --panel:#202020; --fg:#ececec; --muted:#a3a3a3; --line:#333; --ok:#48bb78; --warn:#ecc94b; --bad:#fc8181;
+  --pb:#60a5fa; --bo:#c084fc; --top:#f6c343; --close:#60a5fa; --s20:#fbbf24; --s50:#a78bfa; --ref:#9a9a9a; --grid:#2a2a2a; } }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:15px/1.45 -apple-system, system-ui, "Segoe UI", Roboto, Arial, sans-serif; }
+main { max-width: 1100px; margin: 0 auto; padding: 16px; display: grid; gap: 22px; }
+h1 { font-family: Georgia, serif; font-weight: 400; font-size: 28px; margin: 0; }
+h2 { font-size: 18px; margin: 0; color: var(--c, var(--fg)); }
+p { margin: 4px 0 0; }
+.muted { color: var(--muted); font-size: 13px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.sec { border-left: 4px solid var(--c, var(--line)); padding-left: 12px; display: grid; gap: 10px; }
+.pb { --c: var(--pb); } .bo { --c: var(--bo); } .tp { --c: var(--top); } .ed { --c: var(--warn); } .mt { --c: var(--close); } .al { --c: var(--muted); }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-top: 3px solid var(--c, var(--line)); border-radius: 10px; padding: 10px 12px; }
+.k { color: var(--muted); font-size: 12px; } .v { font-family: Georgia, serif; font-size: 24px; font-variant-numeric: tabular-nums; }
+.guide { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 999px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); }
+.chip::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+.good { color: var(--ok); } .bad { color: var(--bad); } .warnc { color: var(--warn); }
+.pill { display: inline-block; padding: 1px 9px; border-radius: 999px; font-weight: 600; font-size: 13px; border: 1px solid; }
+.hi { color: var(--ok); background: color-mix(in srgb, var(--ok) 18%, transparent); }
+.mid { color: var(--warn); background: color-mix(in srgb, var(--warn) 18%, transparent); }
+.lo { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.pick { border-left: 4px solid var(--c); display: grid; gap: 8px; }
+.pick .sym { font-family: Georgia, serif; font-size: 24px; }
+.head { display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
+.badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); }
+.levels { display: grid; grid-template-columns: repeat(auto-fit, minmax(95px, 1fr)); gap: 6px; font-variant-numeric: tabular-nums; }
+.levels div { display: grid; padding: 6px 8px; border-radius: 8px; background: color-mix(in srgb, var(--muted) 10%, transparent); }
+.levels .le { background: color-mix(in srgb, var(--close) 14%, transparent); }
+.levels .ls { background: color-mix(in srgb, var(--bad) 14%, transparent); }
+.levels .lt { background: color-mix(in srgb, var(--ok) 14%, transparent); }
+.chart { position: relative; min-height: 230px; } .chart svg, .bars svg { display: block; width: 100%; }
+svg text { fill: var(--muted); font-size: 11px; }
+.tip { position: absolute; top: 0; pointer-events: none; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 4px 8px; font-size: 12px; white-space: nowrap; box-shadow: 0 2px 8px rgba(0,0,0,.15); }
+.legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); }
+.legend i { display: inline-block; width: 14px; height: 3px; vertical-align: middle; margin-right: 4px; }
+.wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; font-size: 14px; }
+th, td { padding: 7px 10px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+th { font-size: 12px; color: var(--fg); background: color-mix(in srgb, var(--c, var(--muted)) 12%, transparent); }
+th:first-child, td:first-child { text-align: left; font-weight: 600; }
+td.st { color: var(--bad); background: color-mix(in srgb, var(--bad) 8%, transparent); }
+td.tg { color: var(--ok); background: color-mix(in srgb, var(--ok) 8%, transparent); }
+td.wrapc { white-space: normal; text-align: left; min-width: 200px; }
+select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); max-width: 100%; }
+a { color: var(--close); }
+ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+details { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; } summary { cursor: pointer; font-weight: 600; }
+.empty { color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Nifty 50 swing screener</h1>
+    <p id="lede" class="muted">Loading…</p>
+    <p class="muted">Rule-based ranking of end-of-day prices, with reasons. Not advice — every setup can fail.</p>
+  </header>
+
+  <div class="guide"><b class="muted">Colour guide:</b>
+    <span class="chip" style="--c:var(--top)">Top-ranked</span><span class="chip" style="--c:var(--pb)">Pullback</span><span class="chip" style="--c:var(--bo)">Breakout</span>
+    <span class="chip" style="--c:var(--close)">My trades</span><span class="chip" style="--c:var(--ok)">Target · good · rising</span><span class="chip" style="--c:var(--warn)">Caution</span><span class="chip" style="--c:var(--bad)">Stop-loss · weak · falling</span>
+  </div>
+
+  <section class="sec mt" id="mine">
+    <h2>My trades</h2>
+    <div class="cards" id="mycards"></div>
+    <div class="wrap"><table><thead><tr><th>Stock</th><th>Status</th><th>Buy ₹</th><th>Qty</th><th>Stop ₹</th><th>Target ₹</th><th>Last / exit ₹</th><th>P&amp;L ₹</th><th>R</th><th>Sector</th><th>Alert</th></tr></thead><tbody id="mytable"></tbody></table></div>
+    <p class="muted">Add or close trades by editing <a id="editlink" href="#">trades.csv</a> on GitHub. Saving it refreshes this page in about 5 minutes.</p>
+  </section>
+
+  <div class="cards">
+    <div class="card" style="--c:var(--close)"><div class="k">Trading capital</div><div class="v">₹5,000</div></div>
+    <div class="card" style="--c:var(--bad)"><div class="k">Max loss per trade</div><div class="v">₹100</div></div>
+    <div class="card" style="--c:var(--ok)"><div class="k">Target</div><div class="v">2× risk</div></div>
+    <div class="card" style="--c:var(--warn)"><div class="k">Break-even hit rate</div><div class="v">33%</div></div>
+  </div>
+
+  <section class="panel sec ed">
+    <h2>Do these rules work? Two years of history</h2>
+    <p id="edge"></p>
+    <p class="muted">“R” is what you risk (₹100). A win pays 2R and a loss costs 1R, so you need to win more than 1 in 3 trades — before brokerage and taxes. An average near 0R means the rule alone has no real edge.</p>
+  </section>
+
+  <section class="sec tp">
+    <h2>Strongest setups today</h2>
+    <p class="muted">Score 0–5: 1 point each for a positive past record on that stock, beating the Nifty over 20 days, a rising 50-day average, volume ≥1.2× normal, and a stop within 3.5%. Small samples are weak evidence.</p>
+    <div id="picks" style="display:grid;gap:14px"></div>
+  </section>
+
+  <section class="panel sec tp">
+    <h2>Past hit rate of each setup's rule on that stock</h2>
+    <p class="muted">Green bars beat the dashed 33% break-even line; red bars fall short.</p>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="panel sec">
+    <h2>Chart any setup</h2>
+    <select id="sel" aria-label="Setup to chart"></select>
+    <div class="legend"><span><i style="background:var(--close)"></i>Close</span><span><i style="background:var(--s20)"></i>20-day avg</span><span><i style="background:var(--s50)"></i>50-day avg</span><span><i style="background:var(--ok)"></i>Target (green = profit zone)</span><span><i style="background:var(--ref)"></i>Entry</span><span><i style="background:var(--bad)"></i>Stop (red = loss zone)</span></div>
+    <div class="chart" id="anychart"></div>
+  </section>
+
+  <section class="sec pb"><h2>All pullback setups</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Score</th><th>Buy above ₹</th><th>Stop ₹</th><th>Target ₹</th><th>Qty</th><th>Risk ₹</th><th>Past hit %</th><th>Past trades</th><th>vs Nifty 20d %</th></tr></thead><tbody id="tpb"></tbody></table></div></section>
+  <section class="sec bo"><h2>All breakout setups</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Score</th><th>Buy near ₹</th><th>Stop ₹</th><th>Target ₹</th><th>Qty</th><th>Risk ₹</th><th>Past hit %</th><th>Past trades</th><th>vs Nifty 20d %</th></tr></thead><tbody id="tbo"></tbody></table></div></section>
+
+  <details>
+    <summary>How to use this with Groww</summary>
+    <ol>
+      <li>Check this page after refreshing it in the evening; pick at most one or two setups.</li>
+      <li>Pullback: place a GTT buy with trigger at “Buy above”. Breakout: buy near the price next morning; skip if it opens far above.</li>
+      <li>When it fills, place a GTT sell at the stop price for the same quantity, then add the trade to trades.csv.</li>
+      <li>At the target, sell or raise the stop to your buy price. Never move a stop lower.</li>
+    </ol>
+  </details>
+
+  <section class="sec al"><h2>All Nifty 50 stocks</h2><div class="wrap"><table><thead><tr><th>Stock</th><th>Close ₹</th><th>Day %</th><th>vs Nifty 20d %</th><th>50d avg 10d %</th><th>Volume ×</th><th>Trend</th></tr></thead><tbody id="tall"></tbody></table></div></section>
+  <p class="muted" id="foot"></p>
+</main>
+<script>
+const REPO = 'rsaisandeep/nifty-screener';
+const f2 = (v) => v == null ? '—' : Number(v).toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const f1 = (v) => v == null ? '—' : Number(v).toFixed(1);
+const sg = (v, d = 2) => v == null ? '—' : (v > 0 ? '+' : '') + Number(v).toFixed(d);
+const pc = (v) => v > 0 ? 'good' : v < 0 ? 'bad' : '';
+const scoreCls = (v) => v >= 4 ? 'hi' : v === 3 ? 'mid' : 'lo';
+const parse = d3.timeParse('%Y-%m-%d');
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+document.getElementById('editlink').href = `https://github.com/${REPO}/edit/main/trades.csv`;
+
+function priceChart(box, hist, sym, s) {
+  box.replaceChildren();
+  const rows = hist.filter((r) => r.symbol === sym).map((r) => ({...r, d: parse(r.date)}));
+  if (!rows.length) { box.textContent = 'No price history.'; return; }
+  const W = Math.max(280, box.clientWidth || 600), H = 230, m = {t: 10, r: 60, b: 24, l: 6};
+  const lv = [{k: 'Target', v: s.target, c: 'var(--ok)'}, {k: 'Entry', v: s.entry, c: 'var(--ref)'}, {k: 'Stop', v: s.stop, c: 'var(--bad)'}];
+  const x = d3.scaleTime(d3.extent(rows, (r) => r.d), [m.l, W - m.r]);
+  const y = d3.scaleLinear(d3.extent(rows.flatMap((r) => [r.close, r.sma20, r.sma50]).concat(lv.map((l) => l.v))), [H - m.b, m.t]).nice();
+  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', `${sym} price, averages and trade levels`);
+  svg.append('g').selectAll('line').data(y.ticks(5)).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y).attr('y2', y).style('stroke', 'var(--grid)');
+  const zone = (a, b, c) => svg.append('rect').attr('x', m.l).attr('width', W - m.l - m.r).attr('y', y(Math.max(a, b))).attr('height', Math.abs(y(a) - y(b))).style('fill', c).style('opacity', .13);
+  zone(s.entry, s.target, 'var(--ok)'); zone(s.stop, s.entry, 'var(--bad)');
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(Math.max(2, Math.floor(W / 110))).tickFormat(d3.timeFormat('%d %b')).tickSizeOuter(0)).call((g) => g.selectAll('line,path').style('stroke', 'var(--line)'));
+  svg.append('g').attr('transform', `translate(${W - m.r + 4},0)`).call(d3.axisRight(y).ticks(5).tickSize(0)).call((g) => g.select('.domain').remove());
+  [['sma50', 'var(--s50)', 1.5], ['sma20', 'var(--s20)', 1.5], ['close', 'var(--close)', 2.2]].forEach(([k, c, w]) =>
+    svg.append('path').datum(rows).attr('d', d3.line().x((r) => x(r.d)).y((r) => y(r[k]))).style('fill', 'none').style('stroke', c).style('stroke-width', w));
+  lv.forEach((l) => { svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(l.v)).attr('y2', y(l.v)).style('stroke', l.c).style('stroke-dasharray', '4 3').style('stroke-width', 1.5);
+    svg.append('text').attr('x', m.l + 4).attr('y', y(l.v) - 4).style('fill', l.c).style('font-weight', 600).text(l.k); });
+  const tip = el('div', 'tip'); tip.hidden = true; box.appendChild(tip);
+  const dot = svg.append('circle').attr('r', 3.5).style('fill', 'var(--close)').style('display', 'none');
+  const bis = d3.bisector((r) => r.d).center;
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', W - m.l - m.r).attr('height', H - m.t - m.b).style('fill', 'transparent')
+    .on('pointermove', (ev) => { const r = rows[bis(rows, x.invert(d3.pointer(ev)[0]))]; dot.style('display', null).attr('cx', x(r.d)).attr('cy', y(r.close));
+      tip.hidden = false; tip.textContent = `${d3.timeFormat('%d %b')(r.d)} · close ₹${f2(r.close)} · 20d ₹${f2(r.sma20)} · 50d ₹${f2(r.sma50)}`;
+      const bw = box.clientWidth; tip.style.left = Math.min(Math.max(0, x(r.d) / W * bw - 90), Math.max(0, bw - tip.offsetWidth)) + 'px'; })
+    .on('pointerleave', () => { tip.hidden = true; dot.style('display', 'none'); });
+}
+
+function bars(box, rows) {
+  box.replaceChildren();
+  rows = rows.filter((r) => r.bt_trades > 0).sort((a, b) => b.bt_winrate - a.bt_winrate);
+  if (!rows.length) { box.textContent = 'No setups today.'; return; }
+  const W = Math.max(280, box.clientWidth || 600), bh = 24, m = {t: 4, r: 96, b: 22, l: 112}, H = m.t + m.b + rows.length * bh;
+  const x = d3.scaleLinear([0, Math.max(60, d3.max(rows, (r) => r.bt_winrate))], [m.l, W - m.r]);
+  const key = (r) => r.symbol + '|' + r.kind, y = d3.scaleBand(rows.map(key), [m.t, H - m.b]).padding(.25);
+  const svg = d3.select(box).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('role', 'img').attr('aria-label', 'Past hit rate per setup vs 33% break-even');
+  svg.append('g').attr('transform', `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(5).tickFormat((d) => d + '%').tickSizeOuter(0)).call((g) => g.selectAll('line,path').style('stroke', 'var(--line)'));
+  const g = svg.append('g').selectAll('g').data(rows).join('g');
+  g.append('rect').attr('x', m.l).attr('y', (r) => y(key(r))).attr('height', y.bandwidth()).attr('width', (r) => Math.max(1, x(r.bt_winrate) - m.l)).style('fill', (r) => r.bt_winrate >= 33.3 ? 'var(--ok)' : 'var(--bad)').style('opacity', .85);
+  g.append('text').attr('x', m.l - 6).attr('y', (r) => y(key(r)) + y.bandwidth() / 2).attr('dy', '.35em').attr('text-anchor', 'end').text((r) => r.symbol + (r.kind === 'breakout' ? ' (BO)' : ''));
+  g.append('text').attr('x', (r) => x(r.bt_winrate) + 4).attr('y', (r) => y(key(r)) + y.bandwidth() / 2).attr('dy', '.35em').text((r) => `${Math.round(r.bt_winrate)}% (${r.bt_wins}/${r.bt_trades})`);
+  svg.append('line').attr('x1', x(33.3)).attr('x2', x(33.3)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--ref)').style('stroke-dasharray', '4 3');
+}
+
+function table(tb, rows, cols, empty) {
+  tb.replaceChildren();
+  if (!rows.length) { const tr = el('tr'); const td = el('td', 'empty', empty); td.colSpan = cols.length; td.style.textAlign = 'left'; tr.appendChild(td); tb.appendChild(tr); return; }
+  rows.forEach((r) => { const tr = el('tr'); cols.forEach((c) => { const td = el('td', c.cls ? c.cls(r) : ''); const v = c.f ? c.f(r[c.k], r) : (r[c.k] ?? '');
+    if (c.pill) { td.appendChild(el('span', 'pill ' + c.pill(r), v)); } else td.textContent = v; tr.appendChild(td); }); tb.appendChild(tr); });
+}
+
+fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
+  const ts = d.trade_summary, rs = d.rule_stats;
+  document.getElementById('lede').textContent = `Prices as of ${d3.timeFormat('%a %d %b %Y')(parse(d.asof))}: ${d.pullback.length} pullback setups and ${d.breakout.length} breakouts match the rules; ${d.stocks.filter((s) => s.trend === 'Up').length} of ${d.stocks.length} stocks are in an uptrend. Nifty ${sg(d.nifty20, 1)}% over 20 sessions.`;
+  // my trades
+  const cards = document.getElementById('mycards');
+  const card = (k, v, c, cls) => { const e = el('div', 'card'); e.style.setProperty('--c', c); e.append(el('div', 'k', k), el('div', 'v ' + (cls || ''), v)); cards.appendChild(e); };
+  card('Open trades', `${ts.open} / ${ts.max_open}`, ts.open > ts.max_open ? 'var(--bad)' : 'var(--close)', ts.open > ts.max_open ? 'bad' : '');
+  card('Account (after closed)', '₹' + f2(ts.account), ts.realised < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.realised));
+  card('Open P&L', '₹' + f2(ts.open_pnl), ts.open_pnl < 0 ? 'var(--bad)' : 'var(--ok)', pc(ts.open_pnl));
+  card('Your hit rate', ts.hit_rate == null ? '—' : ts.hit_rate + '%', ts.hit_rate == null ? 'var(--line)' : ts.hit_rate >= 33.3 ? 'var(--ok)' : 'var(--bad)', ts.hit_rate == null ? '' : ts.hit_rate >= 33.3 ? 'good' : 'bad');
+  card('Loss limit', ts.paused ? 'STOP — review' : 'OK', ts.paused ? 'var(--bad)' : 'var(--ok)', ts.paused ? 'bad' : 'good');
+  table(document.getElementById('mytable'), d.trades, [
+    {k: 'symbol'}, {k: 'status', pill: (r) => r.status === 'Open' ? 'mid' : 'hi'}, {k: 'buy_price', f: f2}, {k: 'qty'},
+    {k: 'stop', f: f2, cls: () => 'st'}, {k: 'target', f: f2, cls: () => 'tg'},
+    {k: 'last', f: (v, r) => f2(r.status === 'Closed' ? r.exit_price : v)}, {k: 'pnl', f: f2, cls: (r) => pc(r.pnl)}, {k: 'r', f: (v) => sg(v), cls: (r) => pc(r.r)},
+    {k: 'sector'}, {k: 'alert', cls: (r) => 'wrapc ' + (/hit:|Within|above|same sector/.test(r.alert) ? 'bad' : /Target/.test(r.alert) ? 'good' : '')}
+  ], 'No trades yet. Add your first one by editing trades.csv.');
+  // edge
+  const edge = document.getElementById('edge');
+  const part = (txt, cls) => { const s = el('b', cls, txt); edge.append(s); };
+  edge.append('Tested on every Nifty 50 stock over two years: the pullback rule hit its target in '); part(f1(rs.pullback.bt_winrate) + '%', rs.pullback.bt_winrate >= 33.3 ? 'good' : 'bad');
+  edge.append(` of ${rs.pullback.bt_trades} trades (average `); part(sg(rs.pullback.bt_avg_r) + 'R', pc(rs.pullback.bt_avg_r));
+  edge.append('), and the breakout rule in '); part(f1(rs.breakout.bt_winrate) + '%', rs.breakout.bt_winrate >= 33.3 ? 'good' : 'bad');
+  edge.append(` of ${rs.breakout.bt_trades} (average `); part(sg(rs.breakout.bt_avg_r) + 'R', pc(rs.breakout.bt_avg_r)); edge.append(').');
+  // picks
+  const picks = document.getElementById('picks');
+  if (!d.top.length) picks.textContent = 'No setups match the rules today. No trade is a fine trade.';
+  d.top.forEach((r, i) => {
+    const c = el('article', 'panel pick'); c.style.setProperty('--c', r.kind === 'pullback' ? 'var(--pb)' : 'var(--bo)');
+    const h = el('div', 'head'); h.append(el('span', 'sym', `${i + 1}. ${r.symbol}`), el('span', 'badge', r.kind === 'pullback' ? 'Trend pullback' : '20-day breakout'), el('span', 'pill ' + scoreCls(r.score), `Score ${r.score}/5`));
+    const lv = el('div', 'levels');
+    [['entry', r.kind === 'pullback' ? 'Buy above' : 'Buy near', 'le'], ['stop', 'Stop-loss', 'ls'], ['target', 'Target', 'lt'], ['qty', 'Qty', ''], ['risk', 'Risk', '']].forEach(([k, lab, cl]) => {
+      const b = el('div', cl); b.append(el('span', 'k', lab), el('b', k === 'stop' ? 'bad' : k === 'target' ? 'good' : '', k === 'qty' ? String(r.qty) : '₹' + f2(r[k]))); lv.appendChild(b); });
+    const ch = el('div', 'chart'); c.append(h, lv, el('p', '', r.why), ch); picks.appendChild(c); priceChart(ch, d.history, r.symbol, r);
+  });
+  const all = d.pullback.concat(d.breakout);
+  bars(document.getElementById('bars'), all);
+  const sel = document.getElementById('sel');
+  all.forEach((r) => sel.appendChild(new Option(`${r.symbol} — ${r.kind} (score ${r.score}/5)`, r.symbol + '|' + r.kind)));
+  const drawAny = () => { const s = all.find((r) => r.symbol + '|' + r.kind === sel.value); const b = document.getElementById('anychart'); if (s) priceChart(b, d.history, s.symbol, s); else b.textContent = 'No setups to chart today.'; };
+  sel.onchange = drawAny; drawAny();
+  const cols = [{k: 'symbol'}, {k: 'score', pill: (r) => scoreCls(r.score)}, {k: 'entry', f: f2}, {k: 'stop', f: f2, cls: () => 'st'}, {k: 'target', f: f2, cls: () => 'tg'}, {k: 'qty'}, {k: 'risk', f: f2},
+    {k: 'bt_winrate', f: f1, cls: (r) => r.bt_winrate >= 33.3 ? 'good' : 'bad'}, {k: 'bt_trades'}, {k: 'rs20', f: (v) => sg(v), cls: (r) => pc(r.rs20)}];
+  table(document.getElementById('tpb'), d.pullback, cols, 'No pullback setups today.');
+  table(document.getElementById('tbo'), d.breakout, cols, 'No breakouts today.');
+  table(document.getElementById('tall'), d.stocks, [{k: 'symbol'}, {k: 'close', f: f2}, {k: 'chg', f: (v) => sg(v), cls: (r) => pc(r.chg)}, {k: 'rs20', f: (v) => sg(v), cls: (r) => pc(r.rs20)},
+    {k: 'slope50', f: (v) => sg(v), cls: (r) => pc(r.slope50)}, {k: 'volx', f: (v) => Number(v).toFixed(2)}, {k: 'trend', pill: (r) => r.trend === 'Up' ? 'hi' : r.trend === 'Down' ? 'lo' : 'mid'}], '');
+  document.getElementById('foot').textContent = `Built ${d.generated} from Yahoo Finance daily prices. ${d.errors.length ? d.errors.length + ' stocks failed to load.' : ''}`;
+  let t; addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => { bars(document.getElementById('bars'), all); drawAny();
+    document.querySelectorAll('#picks .chart').forEach((ch, i) => priceChart(ch, d.history, d.top[i].symbol, d.top[i])); }, 200); });
+}).catch((e) => { document.getElementById('lede').textContent = 'Could not load data.json yet. Run the Refresh workflow once. (' + e.message + ')'; });
+</script>
+</body>
+</html>
