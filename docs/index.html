@@ -269,7 +269,7 @@ fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
 </script>
 <script>
 // ---------- Google Sheet trades + refresh ----------
-const APPS_URL_DEFAULT = '';   // filled in after setup
+const APPS_URL_DEFAULT = 'https://script.google.com/macros/s/AKfycbw9lpGH4My2-Awnk9g2Xab1ZCs3CFyKJYKYlitiUDrf8O5NybMXAyfGZ5LJBjlCNawKTw/exec';
 const cfg = () => { try { return {url: localStorage.getItem('ns_url') || APPS_URL_DEFAULT, key: localStorage.getItem('ns_key') || ''}; } catch (e) { return {url: APPS_URL_DEFAULT, key: ''}; } };
 const setCfg = (url, key) => { try { localStorage.setItem('ns_url', url); localStorage.setItem('ns_key', key); } catch (e) {} };
 const $ = (id) => document.getElementById(id);
