@@ -276,7 +276,7 @@ fetch('data.json?t=' + Date.now()).then((r) => r.json()).then((d) => {
     const h = el('div', 'head'); h.append(el('span', 'sym', `${i + 1}. ${r.symbol}`), el('span', 'badge', r.kind === 'pullback' ? 'Trend pullback' : '20-day breakout'), el('span', 'pill ' + scoreCls(r.score), `Score ${r.score}/5`));
     const lv = el('div', 'levels');
     [['entry', r.kind === 'pullback' ? 'Buy above' : 'Buy near', 'le'], ['stop', 'Stop-loss', 'ls'], ['target', 'Target', 'lt'], ['qty', 'Qty', ''], ['risk', 'Risk', '']].forEach(([k, lab, cl]) => {
-      const b = el('div', cl); const kl = el('span', 'k', lab); kl.dataset.i = {entry: r.kind === 'pullback' ? 'buyabove' : 'buynear', stop: 'stop', target: 'target', qty: 'qty', risk: 'risk'}[k]; b.append(kl, el('b', k === 'stop' ? 'bad' : k === 'target' ? 'good' : '', k === 'qty' ? String(r.qty) : '₹' + f2(r[k]))); lv.appendChild(b); });
+      const b = el('div', cl); const kl = el('span', 'k', lab); kl.dataset.i = {entry: r.kind === 'pullback' ? 'buyabove' : 'buynear', stop: 'stop', target: 'target', qty: 'qty', risk: 'risk'}[k]; b.append(kl, el('b', k === 'stop' ? 'bad' : k === 'target' ? 'good' : '', (k === 'qty' || k === 'risk') && !r.qty ? 'too costly' : k === 'qty' ? String(r.qty) : '₹' + f2(r[k]))); lv.appendChild(b); });
     const ch = el('div', 'chart'); const lb = el('button', 'small', 'Log this trade'); lb.type = 'button'; lb.onclick = () => prefill(r); c.append(h, lv, el('p', '', r.why), lb, ch); picks.appendChild(c); priceChart(ch, d.history, r.symbol, r);
   });
   const all = d.pullback.concat(d.breakout);
